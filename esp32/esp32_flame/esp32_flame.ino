@@ -31,14 +31,13 @@ bool ledCommand    = false;  // perintah LED dari dashboard (mode manual)
 bool ledOn         = true;
 int  lastValue     = 0;
 
-// ===================== WiFi sensing (CSI), ide dari RuView =====================
-// Orang yang bergerak di dekat ESP32 mengubah pantulan sinyal WiFi dari router/hotspot.
-// ESP32 mengukur amplitudo tiap paket dari router; makin acak amplitudonya, makin besar skornya.
-const int   CALIB_S       = 30;    // detik pertama setelah nyala: ruangan diam untuk mengukur skor dasar
-const float MOTION_FACTOR = 2.5;   // gerakan = skor lebih dari 2.5x skor dasar
+// ===================== Deteksi gerakan lewat WiFi (CSI) =====================
+// Gerakan di dekat ESP32 membuat amplitudo sinyal dari hotspot naik-turun. Skor = simpangan bakunya per detik.
+const int   CALIB_S       = 30;    // detik pertama setelah nyala: ruangan harus diam untuk skor dasar
+const float MOTION_FACTOR = 2.5;   // ada gerakan kalau skor > 2.5x skor dasar
 uint8_t apMac[6];
 portMUX_TYPE csiMux = portMUX_INITIALIZER_UNLOCKED;
-float csiSum = 0, csiSumSq = 0;    // jumlah amplitudo rata-rata per paket, direset tiap detik
+float csiSum = 0, csiSumSq = 0;    // direset tiap detik oleh reportMotion
 uint32_t csiCount = 0;
 float baseSum = 0;
 int   baseN = 0;
@@ -110,7 +109,7 @@ void setupCsi() {
   esp_wifi_set_csi_rx_cb(onCsi, nullptr);
   esp_wifi_set_csi(true);
 
-  // ping router 20x per detik supaya ada paket balasan yang bisa diukur
+  // ping hotspot 20x per detik supaya ada paket balasan untuk diukur
   esp_ping_config_t pc = ESP_PING_DEFAULT_CONFIG();
   pc.target_addr.type = IPADDR_TYPE_V4;
   pc.target_addr.u_addr.ip4.addr = (uint32_t)WiFi.gatewayIP();
@@ -130,9 +129,9 @@ void reportMotion() {
 
   float score = 0;
   bool motion = false;
-  if (n >= 5) {                                   // kurang dari 5 paket: tidak cukup untuk diukur
+  if (n >= 5) {                                   // kurang dari 5 paket belum bisa diukur
     float mean = sum / n;
-    score = sqrtf(fmaxf(sumSq / n - mean * mean, 0));  // simpangan baku amplitudo dalam 1 detik
+    score = sqrtf(fmaxf(sumSq / n - mean * mean, 0));
     if (baseN < CALIB_S) { baseSum += score; baseN++; }
     else motion = score > (baseSum / baseN) * MOTION_FACTOR;
   }

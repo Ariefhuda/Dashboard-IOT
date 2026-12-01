@@ -104,7 +104,7 @@ Pengaturan dikirim sebagai pesan retained, jadi ESP32 yang baru menyala langsung
 
 ## Eksperimen: deteksi gerakan lewat WiFi
 
-Idenya dari [RuView](https://github.com/ruvnet/RuView): orang yang bergerak mengubah pantulan sinyal WiFi. ESP32 membaca CSI (Channel State Information) dari paket yang dikirim router atau hotspot, jadi tidak perlu sensor tambahan.
+Orang yang bergerak mengubah pantulan sinyal WiFi. ESP32 membaca CSI (Channel State Information) dari paket yang dikirim router atau hotspot, jadi tidak perlu sensor tambahan.
 
 - ESP32 mem-ping router 20 kali per detik supaya ada paket balasan untuk diukur.
 - Tiap detik ESP32 menghitung simpangan baku amplitudo sinyal. Itu skor gerakannya.
