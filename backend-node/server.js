@@ -13,12 +13,13 @@ const T = {
   threshold: `${P}/threshold`,       // dashboard -> ESP32 (retained)
   mode: `${P}/mode`,                 // dashboard -> ESP32 (retained): auto | manual
   led: `${P}/led`,                   // dashboard -> ESP32: 1 | 0 (hanya dipakai di mode manual)
+  motion: `${P}/motion`,             // ESP32 -> gerakan dari WiFi CSI (JSON)
 };
 
 // Pengaturan yang diminta dashboard. Disimpan retained di broker, jadi tetap ada walau Node restart.
-const desired = { threshold: 3000, mode: 'auto' };
+const desired = { threshold: 3200, mode: 'auto' };
 // Laporan dari ESP32 (tanpa database, cukup di memori)
-const device = { sensor: null, led: false, updatedAt: null, config: null };
+const device = { sensor: null, led: false, updatedAt: null, config: null, motion: null };
 
 const client = mqtt.connect(BROKER);
 client.on('connect', () => {
@@ -35,6 +36,8 @@ client.on('message', (topic, buf) => {
     device.led = msg === '1';
   } else if (topic === T.configState) {
     try { device.config = JSON.parse(msg); } catch { /* abaikan pesan rusak */ }
+  } else if (topic === T.motion) {
+    try { device.motion = JSON.parse(msg); } catch { /* abaikan pesan rusak */ }
   } else if (topic === T.threshold && isAdc(Number(msg))) {
     desired.threshold = Number(msg);
   } else if (topic === T.mode && MODES.includes(msg)) {
@@ -48,7 +51,7 @@ function publicState() {
     desired, sensor: device.sensor, led: device.led,
     fire: device.sensor !== null && isFire(device.sensor, cfg.threshold),
     online: device.updatedAt !== null && Date.now() - device.updatedAt < 5000,
-    updatedAt: device.updatedAt, applied: device.config,
+    updatedAt: device.updatedAt, applied: device.config, motion: device.motion,
   };
 }
 

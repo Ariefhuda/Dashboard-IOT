@@ -73,6 +73,16 @@ function render(n) {
     : burning ? `Ada api di ${roomName}` : 'Aman, tidak ada api';
   $('fireState').dataset.fire = burning;
 
+  // Gerakan dari WiFi CSI
+  const m = n.motion;
+  $('motionState').textContent = !m ? 'Menunggu data CSI dari ESP32'
+    : !n.online ? 'Koneksi putus'
+    : m.pps < 5 ? 'Paket WiFi terlalu sedikit untuk diukur'
+    : m.calib > 0 ? `Kalibrasi, jangan bergerak di dekat ESP32 (${m.calib} detik lagi)`
+    : m.motion ? 'Ada gerakan di dekat ESP32' : 'Tidak ada gerakan';
+  $('motionState').dataset.fire = n.online && !!m?.motion;
+  $('motionMeta').textContent = m ? `Skor ${m.score} (dasar ${m.base}), ${m.pps} paket/detik` : '';
+
   // Ambang sensor
   if (!thTouched) $('th').value = n.desired.threshold;
   drawGauges();
@@ -88,7 +98,7 @@ function render(n) {
   $('ledSwitch').setAttribute('aria-checked', n.led);
   $('modeNote').textContent = manual
     ? 'LED hanya berubah kalau saklar diputar.'
-    : 'LED nyala sendiri begitu nilai turun di bawah ambang. Pilih Manual untuk memakai saklar.';
+    : 'LED nyala sendiri begitu nilai naik di atas ambang. Pilih Manual untuk memakai saklar.';
   $('ledActual').textContent = n.led ? 'menyala' : 'mati';
   $('ledActual').dataset.on = n.led;
   if (pendingLed !== null && n.led === pendingLed) {

@@ -3,8 +3,8 @@ const ADC_MAX = 4095;
 const MODES = ['auto', 'manual'];
 
 const isAdc = (v) => Number.isInteger(v) && v >= 0 && v <= ADC_MAX;
-// Sensor api: tanpa api nilainya tinggi (~3500), kena inframerah api nilainya turun
-const isFire = (value, threshold) => value < threshold;
+// Sensor api: tanpa api nilainya rendah (~80), kena cahaya/inframerah api nilainya naik
+const isFire = (value, threshold) => value > threshold;
 // Mode otomatis: LED = ada api. Mode manual: LED = perintah dari dashboard.
 const decideLed = (value, cfg, ledCommand) => (cfg.mode === 'auto' ? isFire(value, cfg.threshold) : ledCommand);
 

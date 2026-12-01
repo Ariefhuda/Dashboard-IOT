@@ -62,6 +62,12 @@
     </section>
 
     <section class="card">
+      <h2>Gerakan (sinyal WiFi)</h2>
+      <p id="motionState" class="fire-state">Menunggu data CSI dari ESP32</p>
+      <p id="motionMeta" class="meta"></p>
+    </section>
+
+    <section class="card">
       <h2 id="thLabel">Ambang Sensor</h2>
       <div class="knob-area">
         <div id="knob" class="knob" role="slider" tabindex="0" aria-labelledby="thLabel"
@@ -74,7 +80,7 @@
           <p id="knobHint" class="meta">Putar knob atau geser. Panah keyboard mengubah 1 angka.</p>
         </div>
       </div>
-      <p class="meta">Api terdeteksi saat nilai sensor <strong>turun di bawah</strong> ambang. Tanpa api nilainya sekitar 3500.</p>
+      <p class="meta">Api terdeteksi saat nilai sensor <strong>naik di atas</strong> ambang. Tanpa api nilainya sekitar 80.</p>
       <div class="apply-row">
         <button id="apply" class="btn primary" type="button" disabled>Terapkan</button>
         <p id="applyMsg" class="msg" role="status"></p>
@@ -95,7 +101,7 @@
         </button>
         <div>
           <p class="led-actual">LED sekarang: <strong id="ledActual" data-on="false">----</strong></p>
-          <p id="modeNote" class="meta">LED nyala sendiri begitu nilai turun di bawah ambang.</p>
+          <p id="modeNote" class="meta">LED nyala sendiri begitu nilai naik di atas ambang.</p>
           <p id="ledMsg" class="msg" role="status"></p>
         </div>
       </div>

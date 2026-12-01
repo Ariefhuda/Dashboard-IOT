@@ -14,7 +14,7 @@ PHP menyajikan halaman dan meneruskan permintaan ke Node.js. Node.js yang bicara
 
 Kartu Nilai Sensor Saat Ini menampilkan angka ADC (0 sampai 4095) di dalam cincin bersegmen, jam pembacaan terakhir, dan status koneksi ESP32. Angkanya diperbarui tiap detik. Kalau ESP32 putus lebih dari 5 detik, angka terakhir tetap tampil dengan tanda "Data terakhir".
 
-Ambang Sensor diatur lewat knob atau slider, lalu dikirim dengan tombol Terapkan. Dashboard baru menulis "Diterima ESP32 pukul ..." setelah ESP32 benar-benar melaporkan ambang baru itu, jadi kita tahu pengaturannya sampai. Api dianggap ada kalau nilai sensor turun di bawah ambang. Sensor kami membaca sekitar 3500 saat tidak ada api, dan angkanya turun saat kena inframerah dari nyala api.
+Ambang Sensor diatur lewat knob atau slider, lalu dikirim dengan tombol Terapkan. Dashboard baru menulis "Diterima ESP32 pukul ..." setelah ESP32 benar-benar melaporkan ambang baru itu, jadi kita tahu pengaturannya sampai. Api dianggap ada kalau nilai sensor naik di atas ambang. Sensor kami membaca sekitar 80 di ruang terbuka tanpa api, dan angkanya naik saat kena cahaya atau inframerah dari nyala api.
 
 Kendali LED punya dua mode. Di mode Otomatis, ESP32 menyalakan LED sendiri begitu ada api. Di mode Manual, LED hanya ikut saklar putar di dashboard. Status LED yang tampil adalah status yang dilaporkan ESP32, bukan sekadar perintah terakhir yang kita kirim.
 
@@ -102,10 +102,22 @@ Sensor harus dipasang di pin ADC1 (GPIO32 sampai 39). Pin ADC2 tidak bisa membac
 
 Pengaturan dikirim sebagai pesan retained, jadi ESP32 yang baru menyala langsung mendapat ambang dan mode terakhir.
 
+## Eksperimen: deteksi gerakan lewat WiFi
+
+Idenya dari [RuView](https://github.com/ruvnet/RuView): orang yang bergerak mengubah pantulan sinyal WiFi. ESP32 membaca CSI (Channel State Information) dari paket yang dikirim router atau hotspot, jadi tidak perlu sensor tambahan.
+
+- ESP32 mem-ping router 20 kali per detik supaya ada paket balasan untuk diukur.
+- Tiap detik ESP32 menghitung simpangan baku amplitudo sinyal. Itu skor gerakannya.
+- Selama 30 detik pertama setelah menyala, ESP32 mengukur skor dasar. Jangan bergerak di dekat ESP32 selama itu.
+- Setelah itu, skor di atas 2.5 kali skor dasar dianggap ada gerakan. Angka ini bisa diubah di `MOTION_FACTOR` pada `.ino`.
+- Hasilnya dikirim ke topik `motion` dan tampil di kartu Gerakan (sinyal WiFi) di dashboard.
+
+Ini versi paling sederhana dengan satu ESP32 dan satu router. Hasilnya bisa terganggu kipas angin, orang di ruangan sebelah, atau hotspot yang ikut berpindah. Kalau kartu menulis "Paket WiFi terlalu sedikit", router tidak membalas ping, atau membalas dengan kecepatan 802.11b yang tidak menghasilkan CSI.
+
 ## Pembagian tugas
 
 | Bagian | File | Yang ditunjukkan saat presentasi |
 |---|---|---|
-| Frontend | `dashboard-php/index.php`, `app.js` (panel, polling tiap detik), `widgets.js` (cincin dan knob), `scene.js` (model 3D Three.js), `rooms.js` (denah), `style.css`, `api.php` (proxy ke Node dan penyimpanan lokasi) | Dekatkan korek api ke sensor. Angka turun di bawah ambang, ruangan di denah memerah dan muncul api. Lalu klik Lihat rangkaian dan Kembalikan sudut pandang. |
+| Frontend | `dashboard-php/index.php`, `app.js` (panel, polling tiap detik), `widgets.js` (cincin dan knob), `scene.js` (model 3D Three.js), `rooms.js` (denah), `style.css`, `api.php` (proxy ke Node dan penyimpanan lokasi) | Dekatkan korek api ke sensor. Angka naik di atas ambang, ruangan di denah memerah dan muncul api. Lalu klik Lihat rangkaian dan Kembalikan sudut pandang. |
 | Backend | `backend-node/server.js` (MQTT ke HTTP), `logic.js` (aturan api dan LED), `test/logic.test.js` | Jalankan `npm test` sampai 3 tes lulus. Buka `http://localhost:3000/state` dan tunjukkan JSON-nya berubah mengikuti sensor. |
-| IoT | `esp32/esp32_flame/esp32_flame.ino` | Dekatkan korek api: angka di dashboard turun dan LED di board menyala (mode Otomatis). Pindah ke Manual, putar saklar ke 0: LED di board mati dan dashboard menulis "Dikonfirmasi ESP32". |
+| IoT | `esp32/esp32_flame/esp32_flame.ino` | Dekatkan korek api: angka di dashboard naik dan LED di board menyala (mode Otomatis). Pindah ke Manual, putar saklar ke 0: LED di board mati dan dashboard menulis "Dikonfirmasi ESP32". |

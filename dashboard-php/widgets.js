@@ -9,7 +9,7 @@ const arc = (r, a0, a1) => {
   return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`;
 };
 
-// Cincin bersegmen: segmen menyala sesuai nilai, segmen putih = ambang, merah gelap = rentang api (di bawah ambang)
+// Cincin bersegmen: segmen menyala sesuai nilai, segmen putih = ambang, merah gelap = rentang api (di atas ambang)
 export function createRing(svg, ticks = 60) {
   const lines = Array.from({ length: ticks }, (_, i) => {
     const a = (i + 0.5) * 360 / ticks;
@@ -23,7 +23,7 @@ export function createRing(svg, ticks = 60) {
     const lit = value == null ? 0 : Math.round(value / 4095 * ticks);
     const th = Math.min(ticks - 1, Math.round(threshold / 4095 * ticks));
     lines.forEach((l, i) => {
-      const inFireZone = i < th;
+      const inFireZone = i > th;
       let c = i < lit ? (stale ? '#7d7d7d' : fire ? '#ff5b4f' : '#4ade80') : inFireZone ? '#3d1612' : '#252729';
       if (i === th) c = '#f4efe3';
       l.setAttribute('stroke', c);
