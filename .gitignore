@@ -1,0 +1,5 @@
+node_modules/
+# alat bantu diagnosa pin, tidak dipakai di proyek
+esp32/cek_pin/
+# lokasi ESP32 yang dipilih di dashboard (data lokal)
+dashboard-php/location.json

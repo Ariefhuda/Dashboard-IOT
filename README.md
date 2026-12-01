@@ -1,0 +1,111 @@
+# Dashboard IoT: Pantau Api Rumah
+
+Tugas besar IoT kelompok 1. ESP32 membaca sensor api, mengirim nilainya lewat MQTT, lalu dashboard web menampilkannya di denah rumah 3D. Dari dashboard kita bisa mengatur ambang sensor dan menyalakan atau mematikan LED alarm.
+
+```
+ESP32 + sensor api  <--MQTT-->  broker HiveMQ  <--MQTT-->  Node.js (backend-node)
+                                                               ^ HTTP
+Browser  <-->  PHP (dashboard-php: index.php + api.php) -------+
+```
+
+PHP menyajikan halaman dan meneruskan permintaan ke Node.js. Node.js yang bicara dengan ESP32 lewat MQTT. Tidak ada database; nilai terakhir cukup disimpan di memori.
+
+## Isi dashboard
+
+Kartu Nilai Sensor Saat Ini menampilkan angka ADC (0 sampai 4095) di dalam cincin bersegmen, jam pembacaan terakhir, dan status koneksi ESP32. Angkanya diperbarui tiap detik. Kalau ESP32 putus lebih dari 5 detik, angka terakhir tetap tampil dengan tanda "Data terakhir".
+
+Ambang Sensor diatur lewat knob atau slider, lalu dikirim dengan tombol Terapkan. Dashboard baru menulis "Diterima ESP32 pukul ..." setelah ESP32 benar-benar melaporkan ambang baru itu, jadi kita tahu pengaturannya sampai. Api dianggap ada kalau nilai sensor turun di bawah ambang. Sensor kami membaca sekitar 3500 saat tidak ada api, dan angkanya turun saat kena inframerah dari nyala api.
+
+Kendali LED punya dua mode. Di mode Otomatis, ESP32 menyalakan LED sendiri begitu ada api. Di mode Manual, LED hanya ikut saklar putar di dashboard. Status LED yang tampil adalah status yang dilaporkan ESP32, bukan sekadar perintah terakhir yang kita kirim.
+
+Model 3D memperlihatkan denah rumah dengan rangkaian ESP32 melayang di atas ruangan tempat alat dipasang. Ruangan bisa dipilih dari daftar atau dengan klik lantai di peta. Saat ada api, ruangan itu memerah dan muncul api dengan asap. Di laptop, model diputar dengan seret mouse dan diperbesar dengan roda. Di HP, satu jari tetap menggulir halaman, dan dua jari dipakai untuk memutar atau mencubit.
+
+## Menjalankan di laptop
+
+Butuh Node.js 18 atau lebih baru dan PHP 8.
+
+```bash
+# terminal 1: backend
+cd backend-node
+npm install
+npm start        # http://localhost:3000
+npm test         # tes logika deteksi api
+
+# terminal 2: dashboard
+cd dashboard-php
+php -S 0.0.0.0:8000    # buka http://localhost:8000
+```
+
+Folder `dashboard-php` juga bisa ditaruh di `htdocs` XAMPP. Untuk membuka dari HP, pakai `http://IP-LAPTOP:8000` di WiFi yang sama.
+
+Di beberapa jaringan kampus port 1883 diblokir. Kalau backend tidak pernah menulis "MQTT terhubung", jalankan lewat WebSocket:
+
+```powershell
+$env:MQTT_URL = "wss://broker.hivemq.com:8884/mqtt"; npm start
+```
+
+### Broker lokal (Mosquitto)
+
+Kalau tidak mau bergantung pada HiveMQ, laptop bisa jadi broker sendiri. Pasang Mosquitto dari https://mosquitto.org/download, lalu buka PowerShell sebagai Administrator:
+
+```powershell
+net stop mosquitto                          # service bawaan hanya mendengarkan localhost
+Set-Service mosquitto -StartupType Manual
+New-NetFirewallRule -DisplayName "Mosquitto 1883" -Direction Inbound -Protocol TCP -LocalPort 1883 -Action Allow
+```
+
+Dari folder proyek ini, jalankan broker dengan `lokal.conf` (installer menaruh Mosquitto di `Program Files (x86)`):
+
+```powershell
+& "C:\Program Files (x86)\Mosquitto\mosquitto.exe" -c lokal.conf -v
+```
+
+Lalu jalankan backend dengan `$env:MQTT_URL = "mqtt://localhost"; npm start`, dan isi `MQTT_HOST` di `.ino` dengan IP WiFi laptop (cek lewat `ipconfig`). Laptop dan ESP32 harus di WiFi yang sama. WiFi kampus sering memblokir koneksi antarperangkat, jadi pakai hotspot HP. IP laptop bisa berubah tiap ganti jaringan. Kalau berubah, ganti `MQTT_HOST` dan upload ulang.
+
+Untuk melihat pesan yang lewat:
+
+```powershell
+& "C:\Program Files (x86)\Mosquitto\mosquitto_sub.exe" -h localhost -t "tubesiot/kel1/#" -v
+```
+
+## Menyiapkan ESP32
+
+1. Isi `WIFI_SSID` dan `WIFI_PASS` di bagian PENGATURAN `esp32/esp32_flame/esp32_flame.ino`. Hotspot HP harus 2.4 GHz.
+2. Buka `esp32/esp32_flame/esp32_flame.ino` di Arduino IDE, pilih board ESP32 Dev Module, dan pasang library PubSubClient dari Library Manager.
+3. Isi `MQTT_HOST` sesuai broker yang dipakai: `"broker.hivemq.com"` untuk HiveMQ, atau IP laptop untuk Mosquitto lokal.
+4. Upload. Di Serial Monitor (115200) akan muncul baris `sensor=... ambang=... mode=... api=... led=...` tiap detik.
+
+Rangkaian kami memakai shield ekspansi ESP32, jadi tiap pin punya baris S, V, dan G sendiri:
+
+| Modul sensor api | Shield ESP32 |
+|---|---|
+| A0 | S di kolom SVP (GPIO36) |
+| + | V di kolom yang sama |
+| G | G di kolom yang sama |
+
+LED alarm memakai LED biru bawaan board di GPIO2, jadi tidak perlu LED tambahan. Kalau mau LED luar, sambungkan GPIO2 ke resistor 220 ohm, lalu ke kaki panjang LED, dan kaki pendeknya ke GND.
+
+Sensor harus dipasang di pin ADC1 (GPIO32 sampai 39). Pin ADC2 tidak bisa membaca analog selama WiFi aktif.
+
+`PREFIX` di file `.ino` harus sama dengan `TOPIC_PREFIX` di backend (bawaannya `tubesiot/kel1`). Ganti kalau ada kelompok lain yang memakai broker yang sama.
+
+### Topik MQTT
+
+| Topik (`tubesiot/kel1/...`) | Arah | Isi |
+|---|---|---|
+| `sensor` | ESP32 ke server | nilai 0-4095 |
+| `led/state` | ESP32 ke server | status LED `1`/`0` (retained) |
+| `config/state` | ESP32 ke server | pengaturan yang sedang dipakai, JSON (retained) |
+| `threshold` | server ke ESP32 | 0-4095 (retained) |
+| `mode` | server ke ESP32 | `auto` atau `manual` (retained) |
+| `led` | server ke ESP32 | `1`/`0`, hanya dipakai di mode Manual |
+
+Pengaturan dikirim sebagai pesan retained, jadi ESP32 yang baru menyala langsung mendapat ambang dan mode terakhir.
+
+## Pembagian tugas
+
+| Bagian | File | Yang ditunjukkan saat presentasi |
+|---|---|---|
+| Frontend | `dashboard-php/index.php`, `app.js` (panel, polling tiap detik), `widgets.js` (cincin dan knob), `scene.js` (model 3D Three.js), `rooms.js` (denah), `style.css`, `api.php` (proxy ke Node dan penyimpanan lokasi) | Dekatkan korek api ke sensor. Angka turun di bawah ambang, ruangan di denah memerah dan muncul api. Lalu klik Lihat rangkaian dan Kembalikan sudut pandang. |
+| Backend | `backend-node/server.js` (MQTT ke HTTP), `logic.js` (aturan api dan LED), `test/logic.test.js` | Jalankan `npm test` sampai 3 tes lulus. Buka `http://localhost:3000/state` dan tunjukkan JSON-nya berubah mengikuti sensor. |
+| IoT | `esp32/esp32_flame/esp32_flame.ino` | Dekatkan korek api: angka di dashboard turun dan LED di board menyala (mode Otomatis). Pindah ke Manual, putar saklar ke 0: LED di board mati dan dashboard menulis "Dikonfirmasi ESP32". |
