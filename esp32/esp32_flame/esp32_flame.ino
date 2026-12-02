@@ -1,16 +1,11 @@
-// ESP32 + sensor api + LED alarm lewat MQTT
-// Library: PubSubClient (Nick O'Leary) -> install lewat Library Manager
-
-// ===================== PENGATURAN (ubah di sini saja) =====================
 const char* WIFI_SSID = "Maulana Arief Ibrahim";   // nama WiFi / hotspot (harus 2.4 GHz)
 const char* WIFI_PASS = "Arief2006";
-const char* MQTT_HOST = "172.20.10.4";         // IP laptop (Mosquitto lokal). Pakai "broker.hivemq.com" untuk broker publik
+const char* MQTT_HOST = "172.20.10.3";         // IP laptop (Mosquitto lokal). Pakai "broker.hivemq.com" untuk broker publik
 const int   MQTT_PORT = 1883;
 #define PREFIX "tubesiot/kel1"                 // HARUS sama dengan TOPIC_PREFIX di backend Node.js
 const int   PIN_FLAME = 36;                    // A0 sensor api di SVP (GPIO36), hasil cek_pin. Pin ADC1 saja (32-39)
 const int   PIN_LED   = 2;                     // LED biru bawaan board (bisa juga LED luar + resistor 220 ohm)
 const unsigned long INTERVAL_MS = 1000;        // jeda kirim nilai sensor
-// ==========================================================================
 
 #include <WiFi.h>
 #include <PubSubClient.h>

@@ -3,9 +3,9 @@
 Tugas besar IoT kelompok 1. ESP32 membaca sensor api, mengirim nilainya lewat MQTT, lalu dashboard web menampilkannya di denah rumah 3D. Dari dashboard kita bisa mengatur ambang sensor dan menyalakan atau mematikan LED alarm.
 
 ```
-ESP32 + sensor api  <--MQTT-->  broker HiveMQ  <--MQTT-->  Node.js (backend-node)
-                                                               ^ HTTP
-Browser  <-->  PHP (dashboard-php: index.php + api.php) -------+
+ESP32 + sensor api  <--MQTT-->  Mosquitto (laptop)  <--MQTT-->  Node.js (backend-node)
+                                                                    ^ HTTP
+Browser  <-->  PHP (dashboard-php: index.php + api.php) ------------+
 ```
 
 PHP menyajikan halaman dan meneruskan permintaan ke Node.js. Node.js yang bicara dengan ESP32 lewat MQTT. Tidak ada database; nilai terakhir cukup disimpan di memori.
@@ -20,59 +20,73 @@ Kendali LED punya dua mode. Di mode Otomatis, ESP32 menyalakan LED sendiri begit
 
 Model 3D memperlihatkan denah rumah dengan rangkaian ESP32 melayang di atas ruangan tempat alat dipasang. Ruangan bisa dipilih dari daftar atau dengan klik lantai di peta. Saat ada api, ruangan itu memerah dan muncul api dengan asap. Di laptop, model diputar dengan seret mouse dan diperbesar dengan roda. Di HP, satu jari tetap menggulir halaman, dan dua jari dipakai untuk memutar atau mencubit.
 
-## Menjalankan di laptop
+## Menjalankan proyek
 
-Butuh Node.js 18 atau lebih baru dan PHP 8.
+Laptop jadi broker MQTT sendiri memakai Mosquitto, jadi proyek ini tetap jalan tanpa internet. Laptop dan ESP32 harus tersambung ke WiFi yang sama. Pakai hotspot HP 2.4 GHz, karena WiFi kampus sering memblokir koneksi antarperangkat.
 
-```bash
-# terminal 1: backend
-cd backend-node
-npm install
-npm start        # http://localhost:3000
-npm test         # tes logika deteksi api
+### Persiapan (sekali saja)
 
-# terminal 2: dashboard
-cd dashboard-php
-php -S 0.0.0.0:8000    # buka http://localhost:8000
-```
+1. Pasang Node.js 18 atau lebih baru, PHP 8, dan Mosquitto dari https://mosquitto.org/download.
+2. Buka PowerShell sebagai Administrator, lalu matikan service Mosquitto bawaan (service itu hanya mendengarkan localhost dan akan bentrok di port 1883) dan buka firewall untuk ESP32:
 
-Folder `dashboard-php` juga bisa ditaruh di `htdocs` XAMPP. Untuk membuka dari HP, pakai `http://IP-LAPTOP:8000` di WiFi yang sama.
+   ```powershell
+   net stop mosquitto
+   Set-Service mosquitto -StartupType Manual
+   New-NetFirewallRule -DisplayName "Mosquitto 1883" -Direction Inbound -Protocol TCP -LocalPort 1883 -Action Allow
+   ```
 
-Di beberapa jaringan kampus port 1883 diblokir. Kalau backend tidak pernah menulis "MQTT terhubung", jalankan lewat WebSocket:
+3. Pasang library backend:
 
-```powershell
-$env:MQTT_URL = "wss://broker.hivemq.com:8884/mqtt"; npm start
-```
+   ```powershell
+   cd backend-node
+   npm install
+   npm test      # 3 tes logika deteksi api harus lulus
+   ```
 
-### Broker lokal (Mosquitto)
+### Tiap kali menjalankan
 
-Kalau tidak mau bergantung pada HiveMQ, laptop bisa jadi broker sendiri. Pasang Mosquitto dari https://mosquitto.org/download, lalu buka PowerShell sebagai Administrator:
-
-```powershell
-net stop mosquitto                          # service bawaan hanya mendengarkan localhost
-Set-Service mosquitto -StartupType Manual
-New-NetFirewallRule -DisplayName "Mosquitto 1883" -Direction Inbound -Protocol TCP -LocalPort 1883 -Action Allow
-```
-
-Dari folder proyek ini, jalankan broker dengan `lokal.conf` (installer menaruh Mosquitto di `Program Files (x86)`):
+Buka 3 terminal PowerShell (bukan Command Prompt) dari folder proyek ini, urut seperti ini:
 
 ```powershell
+# terminal 1: broker MQTT
 & "C:\Program Files (x86)\Mosquitto\mosquitto.exe" -c lokal.conf -v
+
+# terminal 2: backend
+cd backend-node
+$env:MQTT_URL = "mqtt://localhost"; npm start
+
+# terminal 3: dashboard
+cd dashboard-php
+php -S 0.0.0.0:8000
 ```
 
-Lalu jalankan backend dengan `$env:MQTT_URL = "mqtt://localhost"; npm start`, dan isi `MQTT_HOST` di `.ino` dengan IP WiFi laptop (cek lewat `ipconfig`). Laptop dan ESP32 harus di WiFi yang sama. WiFi kampus sering memblokir koneksi antarperangkat, jadi pakai hotspot HP. IP laptop bisa berubah tiap ganti jaringan. Kalau berubah, ganti `MQTT_HOST` dan upload ulang.
+Backend berhasil kalau menulis `MQTT terhubung ke mqtt://localhost`. Dashboard ada di http://localhost:8000. Dari HP, buka `http://IP-LAPTOP:8000`.
 
-Untuk melihat pesan yang lewat:
+Setelah itu:
+
+1. Cek IP laptop dengan `ipconfig`, di bagian adapter Wi-Fi (contoh: `172.20.10.3`). Kalau berbeda dengan `MQTT_HOST` di `.ino`, ganti lalu upload ulang ke ESP32. Hotspot HP bisa memberi IP baru setiap kali laptop tersambung ulang.
+2. Nyalakan ESP32. Di jendela Mosquitto muncul `New client connected ... as esp32-...`, dan dashboard menulis "ESP32 terhubung".
+3. Lihat nilai sensor saat tidak ada api. Nilainya ikut terang ruangan (sekitar 80 di tempat gelap, bisa sampai 2500 di ruangan terang). Atur ambang sekitar 500 di atas nilai itu, lalu tekan Terapkan.
+
+Jangan tutup ketiga terminal selama demo. Mosquitto tidak menyimpan data ke disk, jadi ambang dan mode kembali ke bawaan (3200, Otomatis) setiap kali Mosquitto dijalankan ulang.
+
+Untuk melihat pesan MQTT yang lewat:
 
 ```powershell
 & "C:\Program Files (x86)\Mosquitto\mosquitto_sub.exe" -h localhost -t "tubesiot/kel1/#" -v
 ```
 
+Folder `dashboard-php` juga bisa ditaruh di `htdocs` XAMPP. Kalau begitu, terminal 3 tidak perlu.
+
+### Pakai broker publik HiveMQ
+
+Kalau tidak mau menjalankan Mosquitto, isi `MQTT_HOST` di `.ino` dengan `"broker.hivemq.com"`, upload ulang, dan jalankan backend dengan `npm start` saja. Laptop dan ESP32 sama-sama butuh internet. Kalau port 1883 diblokir di jaringan kampus, jalankan backend lewat WebSocket: `$env:MQTT_URL = "wss://broker.hivemq.com:8884/mqtt"; npm start`.
+
 ## Menyiapkan ESP32
 
 1. Isi `WIFI_SSID` dan `WIFI_PASS` di bagian PENGATURAN `esp32/esp32_flame/esp32_flame.ino`. Hotspot HP harus 2.4 GHz.
 2. Buka `esp32/esp32_flame/esp32_flame.ino` di Arduino IDE, pilih board ESP32 Dev Module, dan pasang library PubSubClient dari Library Manager.
-3. Isi `MQTT_HOST` sesuai broker yang dipakai: `"broker.hivemq.com"` untuk HiveMQ, atau IP laptop untuk Mosquitto lokal.
+3. Isi `MQTT_HOST` dengan IP WiFi laptop (cek lewat `ipconfig`), atau `"broker.hivemq.com"` kalau memakai HiveMQ.
 4. Upload. Di Serial Monitor (115200) akan muncul baris `sensor=... ambang=... mode=... api=... led=...` tiap detik.
 
 Rangkaian kami memakai shield ekspansi ESP32, jadi tiap pin punya baris S, V, dan G sendiri:
